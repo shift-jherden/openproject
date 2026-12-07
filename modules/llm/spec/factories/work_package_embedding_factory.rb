@@ -32,5 +32,7 @@ FactoryBot.define do
     work_package
     semantic_index
     embedding { [0.1, 0.2, 0.3] }
+
+    initialize_with { WorkPackageEmbedding.for_slot(semantic_index.slot).new(semantic_index:) }
   end
 end

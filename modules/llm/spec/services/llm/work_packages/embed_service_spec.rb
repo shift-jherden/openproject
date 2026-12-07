@@ -44,6 +44,8 @@ RSpec.describe Llm::WorkPackages::EmbedService,
 
   subject(:service) { described_class.new(semantic_index, [work_package]) }
 
+  def stored_embeddings = WorkPackageEmbedding.for_slot(semantic_index.slot)
+
   def expected_vector(*values)
     padding = Array.new(WorkPackageEmbedding::DIMENSIONS - values.size, "0")
     "[#{values.map(&:to_s).concat(padding).join(',')}]"
@@ -74,7 +76,7 @@ RSpec.describe Llm::WorkPackages::EmbedService,
   it "stores the embedding in the Semantic Index" do
     service.call
 
-    record = WorkPackageEmbedding.find_by!(semantic_index:, work_package:)
+    record = stored_embeddings.find_by!(semantic_index:, work_package:)
     expect(record.embedding).to eq(expected_vector(1, 2, 3))
   end
 
@@ -85,7 +87,7 @@ RSpec.describe Llm::WorkPackages::EmbedService,
 
     described_class.new(semantic_index, [work_package]).call
 
-    record = WorkPackageEmbedding.find_by!(semantic_index:, work_package:)
+    record = stored_embeddings.find_by!(semantic_index:, work_package:)
     expect(record.embedding).to eq(expected_vector(4, 5, 6))
   end
 
@@ -100,7 +102,8 @@ RSpec.describe Llm::WorkPackages::EmbedService,
 
     service.call
 
-    expect(WorkPackageEmbedding.where(work_package:).count).to eq(2)
+    expect(stored_embeddings.where(work_package:)).to exist
+    expect(WorkPackageEmbedding.for_slot(other_index.slot).where(work_package:)).to exist
   end
 
   it "stores embeddings for work packages that still exist when one is deleted during the call" do
@@ -113,8 +116,8 @@ RSpec.describe Llm::WorkPackages::EmbedService,
 
     expect { described_class.new(semantic_index, [work_package, to_be_deleted_work_package]).call }.not_to raise_error
 
-    expect(WorkPackageEmbedding.exists?(work_package_id: to_be_deleted_work_package.id)).to be(false)
-    expect(WorkPackageEmbedding.exists?(work_package_id: work_package.id)).to be(true)
+    expect(stored_embeddings.exists?(work_package_id: to_be_deleted_work_package.id)).to be(false)
+    expect(stored_embeddings.exists?(work_package_id: work_package.id)).to be(true)
   end
 
   it "stores nothing when the semantic index is deleted during the call" do
@@ -125,6 +128,21 @@ RSpec.describe Llm::WorkPackages::EmbedService,
 
     expect { service.call }.not_to raise_error
 
-    expect(WorkPackageEmbedding.count).to eq(0)
+    expect(stored_embeddings.count).to eq(0)
+  end
+
+  it "leaves the embeddings of a semantic index that took over the slot during the call alone" do
+    successor = nil
+    allow(session_double).to receive(:embed) do
+      semantic_index.destroy!
+      successor = create(:semantic_index, slot: semantic_index.slot)
+      create(:work_package_embedding, semantic_index: successor, work_package:, embedding: [7.0])
+      embedding_double
+    end
+
+    expect { service.call }.not_to raise_error
+
+    record = stored_embeddings.find_by!(work_package:)
+    expect(record).to have_attributes(semantic_index_id: successor.id, embedding: expected_vector(7))
   end
 end
