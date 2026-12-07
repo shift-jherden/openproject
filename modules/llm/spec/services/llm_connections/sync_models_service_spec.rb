@@ -102,7 +102,7 @@ RSpec.describe LlmConnections::SyncModelsService, :llm_server_helpers, :webmock 
     end
 
     it "keeps the binding that points at the active Semantic Index and lets go of its model" do
-      semantic_index = create(:semantic_index, state: :ready)
+      semantic_index = create(:semantic_index, state: :ready, slot: 1)
       llm_model = connection.models.find_by!(external_id: "qwen3.6-27b")
       binding = connection.feature_bindings.create!(feature_key: "semantic_search", semantic_index:, llm_model:)
       mock_llm_models_response("https://elsewhere.example/v1", response_code: 405)

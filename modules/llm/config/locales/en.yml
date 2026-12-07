@@ -92,6 +92,7 @@ en:
           attributes:
             base:
               active: "The semantic index is active. Activate another semantic index first."
+              limit_reached: "At most %{count} semantic indexes can exist. Delete one to create another."
               locked_while_indexing: "cannot be changed while it is being indexed."
             llm_model_id:
               locked_while_indexing: "cannot be changed while the semantic index is being indexed."

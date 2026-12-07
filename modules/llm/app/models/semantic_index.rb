@@ -31,6 +31,7 @@ class SemanticIndex < ApplicationRecord
   class InvalidTransitionError < StandardError; end
 
   INDEXABLE_STATES = %w[not_indexed failed ready].freeze
+  SLOTS = (1..5)
 
   belongs_to :llm_model
   has_many :llm_feature_bindings, dependent: :restrict_with_error
@@ -48,6 +49,12 @@ class SemanticIndex < ApplicationRecord
             numericality: { only_integer: true, greater_than: 0,
                             less_than_or_equal_to: WorkPackageEmbedding::DIMENSIONS }
   validates :context_token_length, numericality: { only_integer: true, greater_than: 0 }
+  validates :slot, inclusion: { in: SLOTS }, uniqueness: true, allow_nil: true
+  validate :slot_assigned
+
+  def self.free_slot = (SLOTS.to_a - pluck(:slot)).first
+
+  def self.limit_reached? = free_slot.nil?
 
   def self.semantic_search_binding
     semantic_search_bindings.first_or_initialize
@@ -108,6 +115,10 @@ class SemanticIndex < ApplicationRecord
 
   def prefilled(current, from_model, from_previous_model)
     current.blank? || current == from_previous_model.to_i ? from_model : current
+  end
+
+  def slot_assigned
+    errors.add(:base, :limit_reached, count: SLOTS.size) if slot.nil?
   end
 
   def transition_from_indexing!(**attributes)
