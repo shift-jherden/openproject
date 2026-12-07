@@ -68,6 +68,7 @@ module Admin
 
     def refresh_form
       semantic_index = SemanticIndex.new(semantic_index_params)
+      detect_dimensions(semantic_index.llm_model)
       previous_model = LlmModel.find_by(id: params.dig(:semantic_index, :prefilled_from_model_id))
       semantic_index.prefill_from_model(previous: previous_model)
 
@@ -154,6 +155,20 @@ module Admin
     end
 
     private
+
+    def detect_dimensions(llm_model)
+      return if llm_model.nil? || dimensions_known?(llm_model)
+
+      LlmConnections::DetectCapabilitiesService.new(@connection).detect_dimensions(llm_model.external_id)
+    end
+
+    def dimensions_known?(llm_model)
+      case llm_model.custom_dimensions_state
+      when "supported" then true
+      when "unsupported" then llm_model.dimensions.present?
+      else false
+      end
+    end
 
     def respond_to_save(result, notice:)
       result.on_success do

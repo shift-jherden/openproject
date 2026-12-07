@@ -191,6 +191,43 @@ RSpec.describe "Admin semantic indexes", :skip_csrf,
       expect(field_value(:embedding_vector_dimensions)).to eq("512")
     end
 
+    context "with a model whose custom dimensions support is unknown" do
+      let(:detection) { instance_double(LlmConnections::DetectCapabilitiesService, detect_dimensions: nil) }
+
+      before do
+        allow(LlmConnections::DetectCapabilitiesService).to receive(:new).and_return(detection)
+      end
+
+      it "probes the model before filling in its dimensions" do
+        connection.capability_verdicts.find_by!(model_id: "bge-m3", capability: "custom_dimensions").destroy!
+
+        post refresh_form_semantic_indexes_path, params: valid_params, headers: turbo_headers
+
+        expect(detection).to have_received(:detect_dimensions).with("bge-m3")
+      end
+
+      it "does not probe a model whose support is known" do
+        post refresh_form_semantic_indexes_path, params: valid_params, headers: turbo_headers
+
+        expect(detection).not_to have_received(:detect_dimensions)
+      end
+    end
+
+    it "fixes the dimensions of a model without custom dimensions support" do
+      connection.capability_verdicts.find_by!(model_id: "bge-m3", capability: "custom_dimensions")
+                .update!(state: "unsupported")
+
+      post refresh_form_semantic_indexes_path,
+           params: { semantic_index: { llm_model_id: embedding_model.id, prefilled_from_model_id: "",
+                                       context_token_length: "", embedding_vector_dimensions: "512" } },
+           headers: turbo_headers
+
+      field = refreshed.at_css("input[name='semantic_index[embedding_vector_dimensions]']")
+      expect(field["value"]).to eq("1024")
+      expect(field["readonly"]).to be_present
+      expect(refreshed.text).to include(I18n.t("admin.semantic_indexes.form.dimensions_fixed_caption"))
+    end
+
     it "is refused for a non-admin" do
       login_as create(:user)
 
@@ -209,6 +246,16 @@ RSpec.describe "Admin semantic indexes", :skip_csrf,
                                                     embedding_vector_dimensions: 768,
                                                     context_token_length: 2048, state: "not_indexed")
       expect(SemanticIndex.sole).to be_active
+    end
+
+    it "takes the model's own dimensions for a model without custom dimensions support" do
+      connection.capability_verdicts.find_by!(model_id: "bge-m3", capability: "custom_dimensions")
+                .update!(state: "unsupported")
+      embedding_model.update!(embedding_vector_dimensions: 1024)
+
+      post semantic_indexes_path, params: { semantic_index: valid_params[:semantic_index].except(:embedding_vector_dimensions) }
+
+      expect(SemanticIndex.sole).to have_attributes(embedding_vector_dimensions: 1024, send_dimensions: false)
     end
 
     it "re-renders the form with errors" do
