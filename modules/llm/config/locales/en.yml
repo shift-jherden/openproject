@@ -118,6 +118,7 @@ en:
         title: "Delete semantic index"
       dialog:
         edit_title: "Edit \"%{title}\""
+        limit_reached: "At most %{count} semantic indexes can exist. Delete one to create another."
         new_title: "New semantic index"
       form:
         context_token_length_caption: "Maximum number of tokens embedded per work package."
