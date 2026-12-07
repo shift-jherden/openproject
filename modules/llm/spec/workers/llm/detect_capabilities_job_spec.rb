@@ -39,7 +39,8 @@ RSpec.describe Llm::DetectCapabilitiesJob, :llm_server_helpers, :webmock do
 
     described_class.perform_now
 
-    expect(connection.capability_verdicts.pluck(:model_id, :source)).to eq([["bge-m3", "probe"]])
+    expect(connection.capability_verdicts.pluck(:model_id, :capability, :source))
+      .to contain_exactly(%w[bge-m3 embeddings probe], %w[bge-m3 custom_dimensions probe])
   end
 
   it "does nothing while no connection is stored" do
@@ -58,7 +59,7 @@ RSpec.describe Llm::DetectCapabilitiesJob, :llm_server_helpers, :webmock do
 
     expect { described_class.perform_now }.not_to raise_error
 
-    expect(healthy.capability_verdicts.pluck(:model_id)).to eq(["bge-m3"])
+    expect(healthy.capability_verdicts.for_capability(:embeddings).pluck(:model_id)).to eq(["bge-m3"])
     expect(logged).to include(
       a_string_starting_with("LLM capability detection failed for connection #{broken.id}: ActiveRecord::RecordNotFound\n")
     )
