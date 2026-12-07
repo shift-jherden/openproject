@@ -66,8 +66,8 @@ class Queries::WorkPackages::Filter::SemanticSearchFilter <
     Llm::WorkPackages::SemanticSearch.query_vector(values.first)
   end
 
-  def semantic_index_id
-    Llm::WorkPackages::SemanticSearch.active_semantic_index&.id
+  def slot
+    Llm::WorkPackages::SemanticSearch.active_semantic_index&.slot
   end
 
   # Cached for correct pagination, the total count must come from the same search as the page.
@@ -75,7 +75,7 @@ class Queries::WorkPackages::Filter::SemanticSearchFilter <
   # which could give us different results and counts.
   def nearest_work_package_ids
     sql = WorkPackageEmbedding.work_package_ids_within_search_distance_sql(vector,
-                                                                           semantic_index_id:,
+                                                                           slot:,
                                                                            work_packages: candidate_work_packages,
                                                                            limit: search_limit)
 
