@@ -116,4 +116,15 @@ RSpec.describe Llm::WorkPackages::EmbedService,
     expect(WorkPackageEmbedding.exists?(work_package_id: to_be_deleted_work_package.id)).to be(false)
     expect(WorkPackageEmbedding.exists?(work_package_id: work_package.id)).to be(true)
   end
+
+  it "stores nothing when the semantic index is deleted during the call" do
+    allow(session_double).to receive(:embed) do
+      semantic_index.destroy!
+      embedding_double
+    end
+
+    expect { service.call }.not_to raise_error
+
+    expect(WorkPackageEmbedding.count).to eq(0)
+  end
 end
