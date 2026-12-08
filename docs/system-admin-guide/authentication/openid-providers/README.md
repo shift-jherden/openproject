@@ -446,7 +446,7 @@ OPENPROJECT_OPENID__CONNECT_KEYCLOAK_PORT="443"
 OPENPROJECT_OPENID__CONNECT_KEYCLOAK_SCHEME="https"
 
 # Optional: Where to redirect the user after a completed logout flow
-OPENPROJECT_OPENID__CONNECT_LOCALKEYCLOAK_POST__LOGOUT__REDIRECT__URI="http://example.com"
+OPENPROJECT_OPENID__CONNECT_KEYCLOAK_POST__LOGOUT__REDIRECT__URI="http://example.com"
 
 # Optional: URLs of other servers that your provider redirects the browser to during the login
 OPENPROJECT_OPENID__CONNECT_KEYCLOAK_ADDITIONAL__FORM__ACTION__URLS="['https://broker.example.com/login']"
